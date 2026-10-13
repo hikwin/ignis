@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       ignis_tag:
-        description: '上游 Ignis 版本 Tag (默认最新 0.8.17)'
+        description: '上游 Ignis 版本 Tag'
         required: true
         default: 'v0.8.17+obsidian.1.14.4'
 
@@ -37,64 +37,27 @@ jobs:
 
       - name: 应用 Android 原生环境补丁
         run: |
-          node - << 'EOF'
-          const fs = require('fs');
-          const path = require('path');
-          const file = path.join('upstream-ignis', 'packages', 'shim', 'dist', 'shim-loader.js');
-          let code = fs.readFileSync(file, 'utf8');
+          node -e '
+          const fs = require("fs");
+          const path = require("path");
+          const file = path.join("upstream-ignis", "packages", "shim", "dist", "shim-loader.js");
+          let code = fs.readFileSync(file, "utf8");
 
-          // 1. 修复中文 UTF-8 保存乱码
-          code = code.replaceAll(
-            'options.headers = { "Content-Type": "application/json" };',
-            'options.headers = { "Content-Type": "application/json; charset=utf-8" };'
-          );
-          code = code.replaceAll(
-            'xhr.setRequestHeader("Content-Type", "application/json");',
-            'xhr.setRequestHeader("Content-Type", "application/json; charset=utf-8");'
-          );
+          code = code.replaceAll("options.headers = { \"Content-Type\": \"application/json\" };", "options.headers = { \"Content-Type\": \"application/json; charset=utf-8\" };");
+          code = code.replaceAll("xhr.setRequestHeader(\"Content-Type\", \"application/json\");", "xhr.setRequestHeader(\"Content-Type\", \"application/json; charset=utf-8\");");
 
-          // 2. 注入外部文件轮询同步
-          const oldWatcher = `wsClient2.onReconnect(scheduleResync);
-    function connect2(vaultId2) {
-      wsClient2.connect(vaultId2);
-    }`;
-          const newWatcher = `wsClient2.onReconnect(scheduleResync);
-    let pollTimer = null;
-    function startPolling() {
-      if (pollTimer) return;
-      pollTimer = setInterval(() => {
-        if (!document.hidden && !window.__ignisBooting) resync();
-      }, 2000);
-      window.addEventListener("focus", () => { if (!window.__ignisBooting) resync(); });
-      document.addEventListener("visibilitychange", () => {
-        if (!document.hidden && !window.__ignisBooting) resync();
-      });
-    }
-    function connect2(vaultId2) {
-      wsClient2.connect(vaultId2);
-      startPolling();
-    }`;
-          code = code.replace(oldWatcher, newWatcher);
+          code = code.replace("wsClient2.onReconnect(scheduleResync);", "wsClient2.onReconnect(scheduleResync);\n    let pollTimer = null;\n    function startPolling() {\n      if (pollTimer) return;\n      pollTimer = setInterval(() => { if (!document.hidden && !window.__ignisBooting) resync(); }, 2000);\n      window.addEventListener(\"focus\", () => { if (!window.__ignisBooting) resync(); });\n      document.addEventListener(\"visibilitychange\", () => { if (!document.hidden && !window.__ignisBooting) resync(); });\n    }");
+          code = code.replace("wsClient2.connect(vaultId2);", "wsClient2.connect(vaultId2);\n      startPolling();");
+          code = code.replace("wsClient2.disconnect();", "if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }\n      wsClient2.disconnect();");
+          code = code.replace(/reconcile\r?\n\s*\};/, "reconcile,\n      resync\n    };");
+          code = code.replace("_watcherClient: watcherClient,", "_watcherClient: watcherClient,\n    resync: () => watcherClient.resync(),");
 
-          // 3. 导出 resync
-          code = code.replace(
-            '_watcherClient: watcherClient,',
-            '_watcherClient: watcherClient,\n    resync: () => watcherClient.resync(),'
-          );
+          code = code.replace("urlParams.get(\"vault\") || localStorage.getItem(\"last-vault\")", "urlParams.get(\"vault\") || window.__IGNIS_SERVER_VAULT__ || localStorage.getItem(\"last-vault\")");
+          code = code.replace("/api/bootstrap?vault=\" + encodeURIComponent(window.__currentVaultId)", "/api/bootstrap\" + (window.__currentVaultId ? \"?vault=\" + encodeURIComponent(window.__currentVaultId) : \"\")");
 
-          // 4. 适配 Android 活动库与防白屏
-          code = code.replace(
-            'window.__currentVaultId = urlParams.get("vault") || localStorage.getItem("last-vault") || "";',
-            'window.__currentVaultId = urlParams.get("vault") || window.__IGNIS_SERVER_VAULT__ || localStorage.getItem("last-vault") || "";'
-          );
-          code = code.replace(
-            'const xhr = new XMLHttpRequest();\n      xhr.open(\n        "GET",\n        "/api/bootstrap?vault=" + encodeURIComponent(window.__currentVaultId),\n        false\n      );',
-            'const xhr = new XMLHttpRequest();\n      const vaultQuery = window.__currentVaultId ? "?vault=" + encodeURIComponent(window.__currentVaultId) : "";\n      xhr.open("GET", "/api/bootstrap" + vaultQuery, false);'
-          );
-
-          fs.writeFileSync(file, code, 'utf8');
-          console.log('✅ Android 补丁成功打入！');
-          EOF
+          fs.writeFileSync(file, code, "utf8");
+          console.log("Android 补丁注入成功！");
+          '
 
       - name: 打包产物
         run: |
