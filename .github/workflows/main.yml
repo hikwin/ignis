@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       ignis_tag:
-        description: '上游 Ignis 版本 Tag'
-        required: true
-        default: 'v0.8.17+obsidian.1.14.4'
+        description: '上游 Ignis 版本 Tag (留空则自动拉取最新正式版)'
+        required: false
+        default: 'latest'
 
 permissions:
   contents: write
@@ -24,9 +24,15 @@ jobs:
         with:
           node-version: 20
 
-      - name: 拉取上游 Ignis 源码
+      - name: 确定版本并拉取源码
         run: |
-          git clone --depth 1 --branch ${{ github.event.inputs.ignis_tag }} https://github.com/Nystik-gh/ignis.git upstream-ignis
+          TARGET_TAG="${{ github.event.inputs.ignis_tag }}"
+          if [ -z "$TARGET_TAG" ] || [ "$TARGET_TAG" = "latest" ]; then
+            TARGET_TAG=$(curl -s https://api.github.com/repos/Nystik-gh/ignis/releases/latest | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/')
+            echo "🔥 自动获取到最新 Release Tag: $TARGET_TAG"
+          fi
+          echo "RESOLVED_TAG=$TARGET_TAG" >> $GITHUB_ENV
+          git clone --depth 1 --branch "$TARGET_TAG" https://github.com/Nystik-gh/ignis.git upstream-ignis
           cd upstream-ignis
           npm ci
 
@@ -35,7 +41,7 @@ jobs:
           cd upstream-ignis
           node build.js
 
-      - name: 应用 Android 原生环境补丁
+      - name: 应用运行环境补丁
         run: |
           node -e '
           const fs = require("fs");
@@ -56,7 +62,7 @@ jobs:
           code = code.replace("/api/bootstrap?vault=\" + encodeURIComponent(window.__currentVaultId)", "/api/bootstrap\" + (window.__currentVaultId ? \"?vault=\" + encodeURIComponent(window.__currentVaultId) : \"\")");
 
           fs.writeFileSync(file, code, "utf8");
-          console.log("Android 补丁注入成功！");
+          console.log("环境补丁注入成功！");
           '
 
       - name: 打包产物
@@ -76,11 +82,11 @@ jobs:
       - name: 自动发布到 GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.event.inputs.ignis_tag }}-android
-          name: Ignis Shims (${{ github.event.inputs.ignis_tag }})
+          tag_name: ${{ env.RESOLVED_TAG }}-release
+          name: Ignis Shims (${{ env.RESOLVED_TAG }})
           body: |
-            自动编译自上游 Ignis ${{ github.event.inputs.ignis_tag }}
-            - 已打入 Android 原生中文 UTF-8 补丁
+            自动编译自上游 Ignis ${{ env.RESOLVED_TAG }}
+            - 已打入中文 UTF-8 补丁
             - 已打入外部文件定时同步轮询补丁
             - 适配活动库动态注入
           files: output/ignis-shims.zip
