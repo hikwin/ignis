@@ -2,6 +2,62 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.9.1] - Katla (2026-12-04)
+
+### Added
+
+- Web viewer and web embeds in notes and Canvas, for sites that allow embedding.
+- Browser tab title setting.
+- `http` and `https` shims.
+- `webContents.sendInputEvent` and spellcheck dictionary shims.
+
+### Changed
+
+- Obsidian pinned at 1.15.1.
+- The cross-origin proxy supports streaming responses.
+- Requests through the cross-origin proxy are forwarded more accurately.
+- `Buffer` shim replaced with the `buffer` package.
+- Expanded `events` shim.
+
+### Fixed
+
+- `requestUrl` now works with APIs that require a User-Agent.
+- Offline installs with `OBSIDIAN_PACKAGE` no longer need network access.
+
+### Security
+
+- Image and attachment URLs no longer follow a symlink out of the vault.
+- The cross-origin proxy's private-address block covers IPv6 addresses.
+
+## [0.9.0] - Katla (2026-11-04)
+
+### Added
+
+- Saving Ignis to the home screen or desktop as a standalone window.
+- Browser, mouse, and Android back buttons go back through note history.
+
+### Changed
+
+- Compatibility fixes for Obsidian 1.15.
+
+### Fixed
+
+- Restrictive umask no longer interferes with first startup.
+- Renames no longer fail when applied to a file currently being saved.
+- Removing a folder removes its contents from the metadata cache.
+
+## [0.8.18] - Karm (2026-10-17)
+
+### Fixed
+
+- Search performance improved when notes are missing from content cache.
+- `requestUrl` sends the `contentType` it is given.
+- Direct-fetch hosts apply to every plugin request.
+
+### Security
+
+- Request headers, bodies, and URL query strings are no longer written to the browser console.
+
 ## [0.8.17] - Karm (2026-10-11)
 
 ### Added

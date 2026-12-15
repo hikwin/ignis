@@ -1,8 +1,14 @@
 import { showVaultManager } from "../ui-registry.js";
 import { vaultService } from "@ignis/services";
-import { proxyFetch } from "../util/proxy.js";
+import { sendRequest } from "../util/send-request.js";
 
 const listeners = new Map();
+
+let adblockLists = [
+  "https://easylist.to/easylist/easylist.txt",
+  "https://easylist.to/easylist/easyprivacy.txt",
+];
+let adblockFrequency = 4;
 
 const syncHandlers = {
   vault: () => window.__vaultConfig || { id: "default-vault", path: "/" },
@@ -14,15 +20,40 @@ const syncHandlers = {
   "set-language": () => null,
 
   policy: () => ({
-    plugins: true,
-    themes: true,
-    snippets: true,
-    sync: true,
-    publish: true,
-    webViewer: true,
-    devTools: true,
-    insider: true,
+    policy: {
+      plugins: true,
+      corePlugins: {},
+      communityPlugins: [],
+      privatePlugins: [],
+      themes: true,
+      snippets: true,
+      devTools: true,
+      insider: true,
+    },
+    status: "not managed",
+    source: "",
+    diagnostics: [],
   }),
+
+  "plugin-script-root": () => null,
+  trash: () => false,
+  "popup-token": () => "ignis",
+
+  "adblock-lists": (lists) => {
+    if (Array.isArray(lists)) {
+      adblockLists = lists;
+    }
+
+    return adblockLists;
+  },
+
+  "adblock-frequency": (frequency) => {
+    if (typeof frequency === "number") {
+      adblockFrequency = frequency;
+    }
+
+    return adblockFrequency;
+  },
 
   terms: () => {
     if (!window.__obsidianTerms) {
@@ -114,7 +145,7 @@ const syncHandlers = {
 
 async function handleRequestUrl(requestId, request) {
   try {
-    const result = await proxyFetch({
+    const result = await sendRequest({
       url: request.url,
       method: request.method,
       headers: request.headers,
@@ -129,15 +160,14 @@ async function handleRequestUrl(requestId, request) {
       body: result.body,
     });
   } catch (e) {
-    ipcRenderer._emit(requestId, {
-      error: e.message,
-    });
+    ipcRenderer._emit(requestId, { error: e });
   }
 }
 
 export const ipcRenderer = {
   send(channel, ...args) {
-    console.log("[shim:ipcRenderer] send:", channel, args);
+    // skip args, avoids leaking sensitive headers and fields
+    console.log("[shim:ipcRenderer] send:", channel);
 
     if (channel === "context-menu") {
       queueMicrotask(() =>
@@ -178,7 +208,7 @@ export const ipcRenderer = {
   },
 
   sendSync(channel, ...args) {
-    console.log("[shim:ipcRenderer] sendSync:", channel, args);
+    console.log("[shim:ipcRenderer] sendSync:", channel);
 
     if (syncHandlers[channel]) {
       return syncHandlers[channel](...args);

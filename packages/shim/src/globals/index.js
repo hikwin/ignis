@@ -2,8 +2,11 @@ import { processShim } from "../process.js";
 import { installBuffer } from "./buffer.js";
 import { installFetchShim } from "./fetch.js";
 import { installWindowClose, installWindowOpen } from "./window.js";
+import { installWebview } from "./webview.js";
+import { installLoadingTitle } from "./loading-title.js";
 import {
   installVibrateShim,
+  installNavigationShim,
   installQueryLocalFontsShim,
   installRandomUUIDShim,
   installClipboardShim,
@@ -17,6 +20,13 @@ function installProcess() {
 
 function installGlobalAlias() {
   window.global = window;
+}
+
+const RENDERER_DIR = "/opt/Obsidian/resources/electron.asar/renderer";
+
+function installDirnameAndFilename() {
+  window.__dirname = RENDERER_DIR;
+  window.__filename = `${RENDERER_DIR}/init.js`;
 }
 
 function installContextMenuFix() {
@@ -41,12 +51,16 @@ function installContextMenuFix() {
 
 export function installGlobals() {
   installGlobalAlias();
+  installDirnameAndFilename();
   installProcess();
   installBuffer();
   installFetchShim();
   installWindowClose();
   installWindowOpen();
+  installWebview();
+  installLoadingTitle();
   installVibrateShim();
+  installNavigationShim();
   installQueryLocalFontsShim();
   installRandomUUIDShim();
   installClipboardShim();

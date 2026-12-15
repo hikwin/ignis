@@ -1,7 +1,7 @@
 # Build stage.
 # Runs from the repo root as build context so workspace symlinks resolve.
 # Copies workspace package.jsons first for cache-friendly npm ci.
-FROM node:22-slim AS build
+FROM node:22.23.4-slim AS build
 
 WORKDIR /app
 
@@ -24,9 +24,9 @@ RUN IGNIS_BUILD=${IGNIS_BUILD} npm run build
 
 # Production image. No Obsidian code included.
 # On first run, the entrypoint downloads Obsidian.
-FROM node:22-slim
+FROM node:22.23.4-slim
 
-LABEL com.thiefling.ignis.obsidian-version="1.14.4"
+LABEL com.thiefling.ignis.obsidian-version="1.15.1"
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
   ca-certificates curl gosu \
@@ -61,7 +61,7 @@ RUN chmod +x /app/apps/ignis-server/scripts/entrypoint.sh
 
 ENV PORT=8080
 ENV VAULT_ROOT=/vaults
-ENV IGNIS_OBSIDIAN_PIN=1.14.4
+ENV IGNIS_OBSIDIAN_PIN=1.15.1
 ENV OBSIDIAN_ASSETS_PATH=/app/obsidian-app
 ENV PUID=1000
 ENV PGID=1000
