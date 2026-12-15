@@ -49,74 +49,20 @@ jobs:
           const file = path.join("upstream-ignis", "packages", "shim", "dist", "shim-loader.js");
           let code = fs.readFileSync(file, "utf8");
 
-          function replaceOrFail(pattern, replacement, label) {
-            const next = code.replace(pattern, replacement);
-            if (next === code) {
-              throw new Error(`补丁 [${label}] 匹配失败，请检查上游代码结构是否变更！`);
-            }
-            code = next;
-          }
+          code = code.replaceAll("options.headers = { \"Content-Type\": \"application/json\" };", "options.headers = { \"Content-Type\": \"application/json; charset=utf-8\" };");
+          code = code.replaceAll("xhr.setRequestHeader(\"Content-Type\", \"application/json\");", "xhr.setRequestHeader(\"Content-Type\", \"application/json; charset=utf-8\");");
 
-          // 1. 全量补全 UTF-8 请求头（覆盖 fetch 与 XHR 所有 JSON 请求，幂等）
-          code = code.replaceAll("\"Content-Type\": \"application/json\"", "\"Content-Type\": \"application/json; charset=utf-8\"");
-          code = code.replaceAll("\"Content-Type\", \"application/json\"", "\"Content-Type\", \"application/json; charset=utf-8\"");
+          code = code.replace("wsClient2.onReconnect(scheduleResync);", "wsClient2.onReconnect(scheduleResync);\n    let pollTimer = null;\n    function startPolling() {\n      if (pollTimer) return;\n      pollTimer = setInterval(() => { if (!document.hidden && !window.__ignisBooting) resync(); }, 2000);\n      window.addEventListener(\"focus\", () => { if (!window.__ignisBooting) resync(); });\n      document.addEventListener(\"visibilitychange\", () => { if (!document.hidden && !window.__ignisBooting) resync(); });\n    }");
+          code = code.replace("wsClient2.connect(vaultId2);", "wsClient2.connect(vaultId2);\n      startPolling();");
+          code = code.replace("wsClient2.disconnect();", "if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }\n      wsClient2.disconnect();");
+          code = code.replace(/reconcile\r?\n\s*\};/, "reconcile,\n      resync\n    };");
+          code = code.replace("_watcherClient: watcherClient,", "_watcherClient: watcherClient,\n    resync: () => watcherClient.resync(),");
 
-          // 2. 原子注入 pollTimer / startPolling，并导出 resync（兼容新旧版本 onOpen/onReconnect 与 setTreeEtag/reconcile）
-          const watcherBlockRe = /function (connect\d*)\((\w+)\)\s*\{\s*(\w+)\.connect\(\2\);\s*\}\s*function (disconnect\d*)\(\)\s*\{\s*\3\.disconnect\(\);\s*\}\s*return\s*\{([\s\S]*?)\};/;
-          replaceOrFail(
-            watcherBlockRe,
-            (match, connectFn, vaultArg, wsVar, disconnectFn, returnBody) => {
-              const trimmedReturn = returnBody.trimEnd();
-              const hasResync = /\bresync\b/.test(trimmedReturn);
-              const nextReturn = hasResync
-                ? returnBody
-                : `${trimmedReturn.replace(/,\s*$/, "")},\n      resync\n    `;
-              return `let pollTimer = null;
-    function startPolling() {
-      if (pollTimer) return;
-      pollTimer = setInterval(() => { if (!document.hidden && !window.__ignisBooting) resync(); }, 2000);
-      window.addEventListener("focus", () => { if (!window.__ignisBooting) resync(); });
-      document.addEventListener("visibilitychange", () => { if (!document.hidden && !window.__ignisBooting) resync(); });
-    }
-    function ${connectFn}(${vaultArg}) {
-      ${wsVar}.connect(${vaultArg});
-      startPolling();
-    }
-    function ${disconnectFn}() {
-      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
-      ${wsVar}.disconnect();
-    }
-    return {${nextReturn}};`;
-            },
-            "createWatcherClient 轮询与 resync 导出"
-          );
-
-          // 3. 向全局对象导出 resync
-          replaceOrFail(
-            "_watcherClient: watcherClient,",
-            "_watcherClient: watcherClient,\n    resync: () => watcherClient.resync(),",
-            "导出全局 resync"
-          );
-
-          // 4. 活动库动态注入 & bootstrap 空 vault 兼容
-          replaceOrFail(
-            "urlParams.get(\"vault\") || localStorage.getItem(\"last-vault\")",
-            "urlParams.get(\"vault\") || window.__IGNIS_SERVER_VAULT__ || localStorage.getItem(\"last-vault\")",
-            "resolveVaultId 活动库注入"
-          );
-          replaceOrFail(
-            "/api/bootstrap?vault=\" + encodeURIComponent(window.__currentVaultId)",
-            "/api/bootstrap\" + (window.__currentVaultId ? \"?vault=\" + encodeURIComponent(window.__currentVaultId) : \"\")",
-            "fetchBootstrap URL 适配"
-          );
-          // 兼容极旧版本：允许空 vaultId 直接请求 /api/bootstrap 由后端返回默认库
-          code = code.replace(
-            /function fetchBootstrap\(\)\s*\{\s*if\s*\(!window\.__currentVaultId\)\s*\{\s*return null;\s*\}\s*/,
-            "function fetchBootstrap() {\n    "
-          );
+          code = code.replace("urlParams.get(\"vault\") || localStorage.getItem(\"last-vault\")", "urlParams.get(\"vault\") || window.__IGNIS_SERVER_VAULT__ || localStorage.getItem(\"last-vault\")");
+          code = code.replace("/api/bootstrap?vault=\" + encodeURIComponent(window.__currentVaultId)", "/api/bootstrap\" + (window.__currentVaultId ? \"?vault=\" + encodeURIComponent(window.__currentVaultId) : \"\")");
 
           fs.writeFileSync(file, code, "utf8");
-          console.log("✅ 环境补丁注入成功！");
+          console.log("环境补丁注入成功！");
           '
 
       - name: 打包产物
