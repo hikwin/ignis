@@ -23,6 +23,9 @@
   </p>
 </section>
 
+> [!NOTE]
+> I am taking a short break over the holidays, so it might take a while before I get to new issues and pull requests. I'll be back in full after January 10.
+
 ## What is this
 
 Ignis is a compatibility shim that provides browser-compatible implementations of the Electron APIs used by Obsidian, allowing Obsidian to run in a standard browser while keeping your vault on the server. Obsidian is not included in or distributed with this project. The Docker container downloads Obsidian directly from its official source on first run.
@@ -49,6 +52,8 @@ services:
       # match these to your host user (run: id)
       - PUID=1000
       - PGID=1000
+      # add any other host name or IP you open Ignis with, such as ignis.example.com
+      - ALLOWED_HOSTS=localhost
     volumes:
       - ./vaults:/vaults
       - ./data:/app/data
@@ -73,7 +78,7 @@ Ignis currently ships as a self-hosted server, with a desktop plugin variant pla
 ## Features
 
 - Core Obsidian: editor, canvas, bases, Web viewer (see [limitations](https://ignis.thiefling.com/docs/using/limitations/#web-pages)), command palette, context menus, themes, and CSS snippets.
-- Most community plugins built on Obsidian's plugin API. Plugins needing Node native modules or `child_process` do not load.
+- Most community plugins built on Obsidian's plugin API. Plugins needing Node native modules do not load. Plugins needing `child_process` can run programs only on a server with [command execution](https://ignis.thiefling.com/docs/server/command-execution/) turned on.
 - File upload (ribbon, right-click, drag-and-drop) and download (files, or folders as ZIP).
 - Multi-vault support with create, open, switch, rename, and delete, and a different vault per browser tab.
 - Live sync between tabs over WebSocket, so edits propagate within a second.

@@ -31,6 +31,7 @@ Configure the server through environment variables, set in the `environment:` bl
 
 | Variable | Default | Description |
 | --- | --- | --- |
+| `ALLOWED_HOSTS` | unset | Comma-separated allowlist of host names (without scheme or port) that Ignis can be reached by. Requests and WebSocket connections for any other host are refused. Any host is accepted when unset. |
 | `WS_ORIGINS` | unset | Comma-separated allowlist of `Origin` values (with scheme) matched exactly against the browser's request. Any origin is accepted when unset. |
 | `PROXY_ALLOW_PRIVATE_HOSTS` | unset | Comma-separated IPs or IPv4 CIDRs the cross-origin proxy may reach despite its private-address block. When unset, the proxy reaches no private host. Reopens SSRF to the listed targets. |
 
@@ -38,6 +39,7 @@ For example:
 
 ```yaml
     environment:
+      - ALLOWED_HOSTS=localhost,192.168.1.10
       - WS_ORIGINS=https://ignis.example.com
       - PROXY_ALLOW_PRIVATE_HOSTS=192.168.1.10,10.0.0.0/24
 ```
@@ -58,6 +60,17 @@ Applies to the [Headless Sync](/docs/using/server-plugins/) server plugin.
 | Variable | Default | Description |
 | --- | --- | --- |
 | `HEADLESS_SYNC_IDLE_RESTART_MS` | `0` | Precautionary idle check. Since there is no output difference between an idle and a frozen sync process, this timeout can be used to force regular restarts of the sync process. Disabled when set to `0`. |
+
+## Command execution
+
+Experimental. See [Command execution](/docs/server/command-execution/) before setting any of these.
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `EXPERIMENTAL_UNSAFE_CHILD_PROCESS` | unset | Lets plugins run the programs listed in `EXPERIMENTAL_UNSAFE_CHILD_PROCESS_BINARIES` on the server, when set to the value given on the Command execution page. Anyone who can reach Ignis can then run those programs with any arguments. |
+| `EXPERIMENTAL_UNSAFE_CHILD_PROCESS_BINARIES` | unset | Comma-separated programs plugins may run, each the name of a program on `PATH` or an absolute path. |
+| `EXPERIMENTAL_UNSAFE_CHILD_PROCESS_ENV_<NAME>` | unset | Gives every program plugins run the environment variable `<NAME>` with this value. |
+| `EXPERIMENTAL_UNSAFE_CHILD_PROCESS_ALLOWED_ENV` | unset | Comma-separated names of environment variables a plugin may set for a program it starts. |
 
 ## Dev flags
 
